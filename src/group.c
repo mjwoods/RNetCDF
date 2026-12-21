@@ -2,7 +2,7 @@
  *
  *  Name:       group.c
  *
- *  Version:    2.11-2
+ *  Version:    2.12-1
  *
  *  Purpose:    NetCDF group functions for RNetCDF.
  *

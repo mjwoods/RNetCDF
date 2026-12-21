@@ -5,7 +5,7 @@ dnl Insert warning into generated C code:
  *
  *  Name:       convert.c
  *
- *  Version:    2.11-2
+ *  Version:    2.12-1
  *
  *  Purpose:    Type conversions for RNetCDF
  *
