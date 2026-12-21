@@ -81,14 +81,18 @@ R_nc_format2str (int format)
 }
 
 
-/*-----------------------------------------------------------------------------*\
- *  R_nc_close()
-\*-----------------------------------------------------------------------------*/
+/* Private function for closing or aborting datasets and
+   cleaning up associated internal resources.
+   Dataset is aborted with a warning if abort > 0,
+   otherwise it is quietly closed.
+ */
 
-SEXP
-R_nc_close (SEXP ptr)
+static void
+R_nc_cleanup (SEXP ptr, int abort)
 {
   int *fileid;
+  char *path;
+  size_t pathlen;
 
   if (TYPEOF (ptr) != EXTPTRSXP) {
     error ("Not a valid NetCDF object");
@@ -99,11 +103,22 @@ R_nc_close (SEXP ptr)
     return R_NilValue;
   }
 
-  R_nc_check (nc_close (*fileid));
+  if (abort > 0) {
+    R_nc_check (nc_inq_path (*fileid, &pathlen, NULL));
+    if (pathlen > 0) {
+      path = CallocCharBuf(pathlen);
+      R_nc_check (nc_inq_path (*fileid, NULL, path);
+      Rf_warning("gc aborted dataset that was not closed with nc.close: '%s'", path);
+      R_free(path);
+    }
+    R_nc_check (nc_abort (*fileid));
+  } else {
+    R_nc_check (nc_close (*fileid));
+  }
+
   R_Free (fileid);
   R_ClearExternalPtr (ptr);
 
-  return R_NilValue;
 }
 
 /* Private function used as finalizer during garbage collection.
@@ -111,7 +126,22 @@ R_nc_close (SEXP ptr)
 static void
 R_nc_finalizer (SEXP ptr)
 {
-  R_nc_close (ptr);
+  R_nc_cleanup (ptr, 1);
+}
+
+
+
+
+/*-----------------------------------------------------------------------------*\
+ *  R_nc_close()
+\*-----------------------------------------------------------------------------*/
+
+SEXP
+R_nc_close (SEXP ptr)
+{
+  R_nc_cleanup (ptr, 0);
+
+  return R_NilValue;
 }
 
 
@@ -177,9 +207,6 @@ R_nc_create (SEXP filename, SEXP clobber, SEXP share, SEXP prefill,
     error("NetCDF library does not support data64 format");
 #endif
   }
-
-  /*-- Close any stale netcdf handles that could point to this file -----------*/
-  R_gc();
 
   /*-- Create the file --------------------------------------------------------*/
   filep = R_nc_strarg (filename);
@@ -301,9 +328,6 @@ R_nc_open (SEXP filename, SEXP write, SEXP share, SEXP prefill,
   } else {
     fillmode = NC_NOFILL;
   }
-
-  /*-- Close any stale netcdf handles that could point to this file -----------*/
-  R_gc();
 
   /*-- Open the file ----------------------------------------------------------*/
   filep = R_nc_strarg (filename);
