@@ -100,16 +100,16 @@ R_nc_cleanup (SEXP ptr, int abort)
 
   fileid = R_ExternalPtrAddr (ptr);
   if (!fileid) {
-    return R_NilValue;
+    return;
   }
 
   if (abort > 0) {
     R_nc_check (nc_inq_path (*fileid, &pathlen, NULL));
     if (pathlen > 0) {
       path = CallocCharBuf(pathlen);
-      R_nc_check (nc_inq_path (*fileid, NULL, path);
+      R_nc_check (nc_inq_path (*fileid, NULL, path));
       Rf_warning("gc aborted dataset that was not closed with nc.close: '%s'", path);
-      R_free(path);
+      R_Free(path);
     }
     R_nc_check (nc_abort (*fileid));
   } else {
