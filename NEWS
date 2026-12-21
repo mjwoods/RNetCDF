@@ -1,3 +1,7 @@
+Version 2.12-1, 2026-12-21
+  * Avoid performance hit of garbage collection when opening files;
+    instead call nc_abort on stale file handles and provide a warning.
+
 Version 2.11-2, 2026-07-19
   * Fix compiler warning for C23 standard on Fedora 44
 
