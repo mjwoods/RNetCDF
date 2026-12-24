@@ -83,40 +83,39 @@ R_nc_format2str (int format)
 
 /* Private function for closing or aborting datasets and
    cleaning up associated internal resources.
-   Dataset is aborted with a warning if abort > 0,
+   Dataset is aborted with a warning if it is open for writing and abort > 0,
    otherwise it is quietly closed.
  */
+
+typedef struct {
+  int ncid, wflag;
+  char *path;
+} R_nc_filedesc;
+
 
 static void
 R_nc_cleanup (SEXP ptr, int abort)
 {
-  int *fileid;
-  char *path;
-  size_t pathlen;
+  R_nc_filedesc *fdesc;
 
   if (TYPEOF (ptr) != EXTPTRSXP) {
     error ("Not a valid NetCDF object");
   }
 
-  fileid = R_ExternalPtrAddr (ptr);
-  if (!fileid) {
+  fdesc = R_ExternalPtrAddr (ptr);
+  if (!fdesc) {
     return;
   }
 
-  if (abort > 0) {
-    R_nc_check (nc_inq_path (*fileid, &pathlen, NULL));
-    if (pathlen > 0) {
-      path = CallocCharBuf(pathlen);
-      R_nc_check (nc_inq_path (*fileid, NULL, path));
-      REprintf("gc aborted dataset that was not closed with nc.close: '%s'\n", path);
-      R_Free(path);
-    }
-    R_nc_check (nc_abort (*fileid));
+  if (abort > 0 && fdesc->wflag) {
+    REprintf("gc aborted dataset that was not closed with nc.close: '%s'\n", fdesc->path);
+    R_nc_check (nc_abort (fdesc->ncid));
   } else {
-    R_nc_check (nc_close (*fileid));
+    R_nc_check (nc_close (fdesc->ncid));
   }
 
-  R_Free (fileid);
+  R_Free(fdesc->path);
+  R_Free(fdesc);
   R_ClearExternalPtr (ptr);
 
 }
@@ -128,8 +127,6 @@ R_nc_finalizer (SEXP ptr)
 {
   R_nc_cleanup (ptr, 1);
 }
-
-
 
 
 /*-----------------------------------------------------------------------------*\
@@ -154,9 +151,11 @@ R_nc_create (SEXP filename, SEXP clobber, SEXP share, SEXP prefill,
              SEXP format, SEXP diskless, SEXP persist,
              SEXP mpi_comm, SEXP mpi_info)
 {
-  int cmode, fillmode, old_fillmode, ncid, *fileid, icommf;
+  int cmode, fillmode, old_fillmode, ncid, icommf;
   SEXP Rptr, result;
   const char *filep;
+  size_t plen;
+  R_nc_filedesc *fdesc;
 #ifdef HAVE_NETCDF_MPI
   int iinfof;
 #endif
@@ -210,7 +209,8 @@ R_nc_create (SEXP filename, SEXP clobber, SEXP share, SEXP prefill,
 
   /*-- Create the file --------------------------------------------------------*/
   filep = R_nc_strarg (filename);
-  if (strlen (filep) > 0) {
+  plen = strlen(filep);
+  if (plen > 0) {
     icommf = asInteger(mpi_comm);
     if (icommf == NA_INTEGER) {
       R_nc_check (nc_create (R_ExpandFileName (filep), cmode, &ncid));
@@ -232,9 +232,14 @@ R_nc_create (SEXP filename, SEXP clobber, SEXP share, SEXP prefill,
   result = PROTECT(ScalarInteger (ncid));
 
   /*-- Arrange for file to be closed if handle is garbage collected -----------*/
-  fileid = R_Calloc (1, int);
-  *fileid = ncid;
-  Rptr = PROTECT(R_MakeExternalPtr (fileid, R_NilValue, R_NilValue));
+  fdesc = R_Calloc (1, R_nc_filedesc);
+  fdesc->ncid = ncid;
+  fdesc->wflag = 1;
+
+  fdesc->path = CallocCharBuf(plen);
+  Memcpy(fdesc->path, filep, plen+1);
+
+  Rptr = PROTECT(R_MakeExternalPtr (fdesc, R_NilValue, R_NilValue));
   R_RegisterCFinalizerEx (Rptr, &R_nc_finalizer, TRUE);
   setAttrib (result, install ("handle_ptr"), Rptr);
 
@@ -244,6 +249,7 @@ R_nc_create (SEXP filename, SEXP clobber, SEXP share, SEXP prefill,
   UNPROTECT(2);
   return result;
 }
+
 
 /*-----------------------------------------------------------------------------*\
  *  R_nc_inq_file()
@@ -291,9 +297,11 @@ SEXP
 R_nc_open (SEXP filename, SEXP write, SEXP share, SEXP prefill,
            SEXP diskless, SEXP persist, SEXP mpi_comm, SEXP mpi_info)
 {
-  int ncid, omode, fillmode, old_fillmode, *fileid, icommf;
+  int ncid, omode, fillmode, old_fillmode, icommf;
   const char *filep;
   SEXP Rptr, result;
+  R_nc_filedesc *fdesc;
+  size_t plen;
 #ifdef HAVE_NETCDF_MPI
   int iinfof;
 #endif
@@ -331,7 +339,8 @@ R_nc_open (SEXP filename, SEXP write, SEXP share, SEXP prefill,
 
   /*-- Open the file ----------------------------------------------------------*/
   filep = R_nc_strarg (filename);
-  if (strlen (filep) > 0) {
+  plen = strlen(filep);
+  if (plen > 0) {
     icommf = asInteger(mpi_comm);
     if (icommf == NA_INTEGER) {
       R_nc_check (nc_open (R_ExpandFileName (filep), omode, &ncid));
@@ -353,9 +362,14 @@ R_nc_open (SEXP filename, SEXP write, SEXP share, SEXP prefill,
   result = PROTECT(ScalarInteger (ncid));
 
   /*-- Arrange for file to be closed if handle is garbage collected -----------*/
-  fileid = R_Calloc (1, int);
-  *fileid = ncid;
-  Rptr = PROTECT(R_MakeExternalPtr (fileid, R_NilValue, R_NilValue));
+  fdesc = R_Calloc (1, R_nc_filedesc);
+  fdesc->ncid = ncid;
+  fdesc->wflag = (asLogical(write) == TRUE);
+
+  fdesc->path = CallocCharBuf(plen);
+  Memcpy(fdesc->path, filep, plen+1);
+
+  Rptr = PROTECT(R_MakeExternalPtr (fdesc, R_NilValue, R_NilValue));
   R_RegisterCFinalizerEx (Rptr, &R_nc_finalizer, TRUE);
   setAttrib (result, install ("handle_ptr"), Rptr);
 
