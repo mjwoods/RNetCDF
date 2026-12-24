@@ -1353,11 +1353,23 @@ for (format in c("classic","offset64","data64","classic4","netcdf4")) {
   y <- try(file.inq.nc(nc), silent=TRUE)
   tally <- testfun(inherits(y, "try-error"), TRUE, tally)
 
-  cat("Check that garbage collector closes file that is not referenced ... ")
+  cat("Check that garbage collector quietly closes read-only file that is not referenced ... ")
   nc <- open.nc(ncfile)
   y <- file.inq.nc(nc)
   attr(nc,"handle_ptr") <- NULL # NetCDF objects should not normally be modified
-  gc()
+  y <- capture.output(invisible(gc()), type="message")
+  cat(paste0(y, "\n"), file=stderr())
+  tally <- testfun(length(y), 0, tally)
+  y <- try(file.inq.nc(nc), silent=TRUE)
+  tally <- testfun(inherits(y, "try-error"), TRUE, tally)
+
+  cat("Check that garbage collector aborts writeable file that is not referenced ... ")
+  nc <- open.nc(ncfile, write=TRUE)
+  y <- file.inq.nc(nc)
+  attr(nc,"handle_ptr") <- NULL # NetCDF objects should not normally be modified
+  y <- capture.output(invisible(gc()), type="message")
+  cat(paste0(y, "\n"), file=stderr())
+  tally <- testfun(any(grepl("aborted", y)), TRUE, tally)
   y <- try(file.inq.nc(nc), silent=TRUE)
   tally <- testfun(inherits(y, "try-error"), TRUE, tally)
 
