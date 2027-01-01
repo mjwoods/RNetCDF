@@ -31,6 +31,12 @@
 
 \author{Pavel Michna, Milton Woods}
 
+\seealso{
+  \code{\link[RNetCDF]{close.nc}} - close a NetCDF dataset.
+
+  \code{\link[RNetCDF]{create.nc}} - create a new NetCDF dataset.
+}
+
 \examples{
 ##  Create a void NetCDF dataset
 file1 <- tempfile("open_", fileext=".nc")

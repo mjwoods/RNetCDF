@@ -41,6 +41,12 @@ The file format is specified by the \code{format} argument, which may take the f
 
 \author{Pavel Michna, Milton Woods}
 
+\seealso{
+  \code{\link[RNetCDF]{close.nc}} - close a NetCDF dataset.
+
+  \code{\link[RNetCDF]{open.nc}} - open an existing NetCDF dataset.
+}
+
 \examples{
 ##  Create empty NetCDF datasets with different formats
 file1 <- tempfile("create3_", fileext=".nc")
