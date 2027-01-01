@@ -42,9 +42,9 @@ The file format is specified by the \code{format} argument, which may take the f
 \author{Pavel Michna, Milton Woods}
 
 \seealso{
-  \code{\link{close.nc}} - close a NetCDF dataset.
+  \code{\link[RNetCDF]{close.nc}} - close a NetCDF dataset.
 
-  \code{\link{open.nc}} - open an existing NetCDF dataset.
+  \code{\link[RNetCDF]{open.nc}} - open an existing NetCDF dataset.
 }
 
 \examples{

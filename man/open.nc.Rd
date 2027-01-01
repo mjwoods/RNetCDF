@@ -32,9 +32,9 @@
 \author{Pavel Michna, Milton Woods}
 
 \seealso{
-  \code{\link{close.nc}} - close a NetCDF dataset.
+  \code{\link[RNetCDF]{close.nc}} - close a NetCDF dataset.
 
-  \code{\link{create.nc}} - create a new NetCDF dataset.
+  \code{\link[RNetCDF]{create.nc}} - create a new NetCDF dataset.
 }
 
 \examples{
